@@ -824,12 +824,17 @@ func (c *acpClient) closeSession(sessionID string) {
 }
 
 // listModels returns the account's ACP model set, opening a throwaway session when the cache is stale.
-func (c *acpClient) listModels(ctx context.Context, cwd string) (acpModelSet, error) {
+func (c *acpClient) listModels(ctx context.Context, cwd, resumeID string) (acpModelSet, error) {
 	c.mu.Lock()
 	cached := c.models
 	c.mu.Unlock()
 	if len(cached.Bases)+len(cached.Variants) > 0 && time.Since(cached.Fetched) < acpModelCacheTTL {
 		return cached, nil
+	}
+	if strings.TrimSpace(resumeID) != "" {
+		if set, err := c.resumeSessionModels(ctx, resumeID, cwd); err == nil && len(set.Bases)+len(set.Variants) > 0 {
+			return set, nil
+		}
 	}
 	info, err := c.newSession(ctx, cwd)
 	if err != nil {
@@ -837,6 +842,26 @@ func (c *acpClient) listModels(ctx context.Context, cwd string) (acpModelSet, er
 	}
 	c.closeSession(info.SessionID)
 	return info.modelSet(), nil
+}
+
+func (c *acpClient) resumeSessionModels(ctx context.Context, sessionID, cwd string) (acpModelSet, error) {
+	var info acpSessionInfo
+	sctx, cancel := context.WithTimeout(ctx, acpSessionTimeout)
+	defer cancel()
+	raw, err := c.call(sctx, "session/resume", map[string]any{"sessionId": sessionID, "cwd": cwd, "mcpServers": []any{}})
+	if err != nil {
+		return acpModelSet{}, err
+	}
+	if err := json.Unmarshal(raw, &info); err != nil {
+		return acpModelSet{}, err
+	}
+	set := info.modelSet()
+	if len(set.Bases)+len(set.Variants) > 0 {
+		c.mu.Lock()
+		c.models = set
+		c.mu.Unlock()
+	}
+	return set, nil
 }
 
 // acpModelChoice maps the plugin's model and effort to an ACP model ID, preferring the effort

@@ -31,6 +31,7 @@ type pluginConfig struct {
 	MaxPromptAction         string
 	StagingDir              string
 	KeepStagedPrompts       bool
+	DiscoverySessionID      string
 	StreamKeepaliveInterval string
 	Mode                    string
 	ConvDebugFile           string
@@ -406,6 +407,8 @@ func parsePluginConfig(raw []byte) (pluginConfig, error) {
 			cfg.StagingDir = filepath.Clean(expandHome(value))
 		case "keep_staged_prompts":
 			cfg.KeepStagedPrompts, _ = strconv.ParseBool(value)
+		case "discovery_session_id", "discovery_sessionid":
+			cfg.DiscoverySessionID = strings.TrimSpace(value)
 		case "stream_keepalive_interval":
 			d, err := time.ParseDuration(value)
 			if err != nil {

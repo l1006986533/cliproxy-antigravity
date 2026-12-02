@@ -362,7 +362,7 @@ func discoverModelsACP(cfg pluginConfig) ([]modelInfo, map[string]string, error)
 	ctx, cancel := context.WithTimeout(context.Background(), acpDiscoverTimeout)
 	defer cancel()
 	cwd := resolveSessionWorkdir(cfg.Workdir)
-	set, err := c.listModels(ctx, cwd)
+	set, err := c.listModels(ctx, cwd, cfg.DiscoverySessionID)
 	if err != nil {
 		return nil, nil, err
 	}
