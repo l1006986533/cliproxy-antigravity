@@ -29,6 +29,8 @@ type pluginConfig struct {
 	// inline prompt truncation cliff); set to 0 to disable.
 	MaxPromptBytes          int
 	MaxPromptAction         string
+	StagingDir              string
+	KeepStagedPrompts       bool
 	StreamKeepaliveInterval string
 	Mode                    string
 	ConvDebugFile           string
@@ -400,6 +402,10 @@ func parsePluginConfig(raw []byte) (pluginConfig, error) {
 				return pluginConfig{}, fmt.Errorf("line %d: max_prompt_action must be stage or error", lineNo+1)
 			}
 			cfg.MaxPromptAction = action
+		case "staging_dir":
+			cfg.StagingDir = filepath.Clean(expandHome(value))
+		case "keep_staged_prompts":
+			cfg.KeepStagedPrompts, _ = strconv.ParseBool(value)
 		case "stream_keepalive_interval":
 			d, err := time.ParseDuration(value)
 			if err != nil {

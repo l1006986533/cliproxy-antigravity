@@ -212,6 +212,9 @@ func promptStagingDir() string {
 	if stagingDirOverride != "" {
 		return stagingDirOverride
 	}
+	if dir := strings.TrimSpace(currentConfig().StagingDir); dir != "" {
+		return dir
+	}
 	return filepath.Join(os.TempDir(), "cliproxy-prompts")
 }
 
@@ -248,10 +251,10 @@ func writePromptFile(prompt string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Sweep directories left behind by a crashed turn.
+	keep := currentConfig().KeepStagedPrompts
 	if entries, readErr := os.ReadDir(base); readErr == nil {
 		for _, entry := range entries {
-			if info, statErr := entry.Info(); statErr == nil && time.Since(info.ModTime()) > time.Hour {
+			if info, statErr := entry.Info(); statErr == nil && !keep && time.Since(info.ModTime()) > time.Hour {
 				_ = os.RemoveAll(filepath.Join(base, entry.Name()))
 			}
 		}
@@ -282,6 +285,9 @@ func writePromptFile(prompt string) (string, error) {
 // removeStagedPrompt deletes the staged turn directory that holds path.
 func removeStagedPrompt(path string) {
 	if strings.TrimSpace(path) == "" {
+		return
+	}
+	if currentConfig().KeepStagedPrompts {
 		return
 	}
 	dir := filepath.Dir(path)
